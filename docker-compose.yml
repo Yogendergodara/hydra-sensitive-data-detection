@@ -1,0 +1,42 @@
+# Hydra backend API and optional training (hybrid CPU + NVIDIA GPU).
+# API:  docker compose up api          → http://localhost:8050
+# Train: docker compose run --rm train → run_auto_train.py (mount datasets/saved_models)
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hydra-backend
+    ports:
+      - "8050:8050"
+    environment:
+      - BACKEND_ONLY=1
+      - HOST=0.0.0.0
+      - PORT=8050
+    volumes:
+      - ./saved_models:/app/saved_models
+      - ./downloads:/app/uploads
+    restart: unless-stopped
+
+  # Training with NVIDIA GPU (hybrid: CPU data load + GPU training). Requires nvidia-docker.
+  # Run: docker compose run --rm train
+  # Optional: docker compose run --rm -e OFFLINE_ENCODER_PATH=/app/downloaded_models/muril-large-cased train
+  train:
+    build:
+      context: .
+      dockerfile: Dockerfile.train
+    image: hydra-train
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    volumes:
+      - ./saved_models:/app/saved_models
+      - ./datasets:/app/datasets
+      - ./downloaded_models:/app/downloaded_models
+    profiles:
+      - train

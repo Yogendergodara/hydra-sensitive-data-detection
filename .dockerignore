@@ -1,0 +1,43 @@
+# Git and IDE
+.git
+.gitignore
+.idea
+.vscode
+*.md
+!README.md
+
+# Python
+__pycache__
+*.pyc
+.pytest_cache
+.venv
+venv
+env
+*.egg-info
+dist
+build
+
+# Data and models (mount at run time or copy only what's needed)
+datasets
+downloaded_models
+saved_models
+uploads
+*.pt
+*.pth
+*.pkl
+
+# Logs and temp
+*.log
+tmp
+temp
+.cache
+
+# Tests and dev
+tests
+scripts/test_*
+*.ipynb
+
+# Docker
+Dockerfile*
+docker-compose*
+.docker

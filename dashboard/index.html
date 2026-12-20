@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hydra – Sensitive Info Detection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-dim: #388bfd66;
+      --success: #3fb950;
+      --warning: #d29922;
+      --danger: #f85149;
+      --btn-primary-text: #0d1117;
+    }
+    [data-theme="light"] {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #656d76;
+      --accent: #0969da;
+      --accent-dim: #0969da22;
+      --success: #1a7f37;
+      --warning: #9a6700;
+      --danger: #cf222e;
+      --btn-primary-text: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+    .page-header .theme-toggle {
+      flex-shrink: 0;
+      padding: 0.5rem 0.75rem;
+      min-width: 2.75rem;
+    }
+    .theme-icon { display: none; }
+    [data-theme="dark"] .theme-icon-dark { display: inline; }
+    [data-theme="light"] .theme-icon-light { display: inline; }
+    h1 {
+      font-weight: 700;
+      font-size: 1.75rem;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-bottom: 2rem; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    section h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0 0 1rem 0;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    label { display: block; margin-bottom: 0.35rem; font-size: 0.9rem; color: var(--muted); }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    button {
+      padding: 0.6rem 1.2rem;
+      border-radius: 8px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      font-size: 0.9rem;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--btn-primary-text, var(--bg));
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--border); }
+    .head-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.5rem;
+    }
+    .head-chip {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .head-chip.selected { border-color: var(--accent); background: var(--accent-dim); }
+    .head-chip input { width: auto; margin: 0; }
+    .row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1rem; }
+    .row:last-child { margin-bottom: 0; }
+    .flex1 { flex: 1; min-width: 200px; }
+    .status { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }
+    .status.error { color: var(--danger); }
+    .status.success { color: var(--success); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; }
+    .entity-span { font-family: 'JetBrains Mono', monospace; background: var(--bg); padding: 0.2rem 0.4rem; border-radius: 4px; }
+    .entity-cat { font-size: 0.8rem; color: var(--accent); }
+    .entity-score { color: var(--muted); }
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      text-align: center;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+    .upload-zone.dragover { border-color: var(--accent); }
+    .upload-zone input { display: none; }
+    #detectResults { margin-top: 1rem; }
+    .empty-state { color: var(--muted); font-size: 0.9rem; padding: 1rem 0; }
+    .progress-panel {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-top: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+    }
+    .progress-panel h3 { font-size: 0.9rem; margin: 0 0 0.5rem 0; color: var(--accent); font-family: 'Outfit', sans-serif; }
+    .progress-panel .row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+    .progress-panel .metric { color: var(--muted); }
+    .progress-panel .value { color: var(--success); }
+    .progress-panel .error { color: var(--danger); margin-top: 0.5rem; }
+    .progress-panel .loss-history { color: var(--muted); font-size: 0.8rem; margin-top: 0.5rem; }
+    .progress-panel.completed .value { color: var(--success); }
+    .progress-panel.failed .value { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <div>
+        <h1>Hydra</h1>
+        <p class="subtitle">Sensitive information detection — one encoder, 7 span heads.</p>
+        <p style="margin:0.5rem 0 0 0; padding:0.5rem 0.75rem; background:var(--accent-dim); border-radius:8px; font-size:0.9rem; border:1px solid var(--accent);">
+          <strong>7 heads:</strong> PII, PCI, PHI, Finance, Conditional, Secrets, <strong>Custom</strong>. Use the checkboxes below to choose <strong>which head(s) to train</strong> or to use in detection.
+        </p>
+      </div>
+      <button type="button" class="theme-toggle btn-secondary" id="themeToggle" title="Toggle light/dark theme" aria-label="Toggle theme">
+        <span class="theme-icon theme-icon-dark" aria-hidden="true">☀️</span>
+        <span class="theme-icon theme-icon-light" aria-hidden="true">🌙</span>
+      </button>
+    </header>
+
+    <section>
+      <h2>1. Upload training data</h2>
+      <div class="upload-zone" id="uploadZone">
+        <p>Drop CSV or JSON here, or click to choose</p>
+        <p style="font-size:0.8rem; margin-top:0.5rem;">CSV: columns <code>text</code>, <code>spans</code> (JSON array of {start, end, label}). JSON: array of {text, spans: [{start, end, label}]}</p>
+        <input type="file" id="trainFile" accept=".csv,.json" />
+      </div>
+      <div class="row">
+        <div class="flex1">
+          <label>Uploaded file ID (for training)</label>
+          <input type="text" id="trainFileId" readonly placeholder="Upload a file first" />
+        </div>
+        <button type="button" class="btn-secondary" id="btnUpload">Upload selected file</button>
+      </div>
+      <p class="status" id="uploadStatus"></p>
+    </section>
+
+    <section>
+      <h2>2. Which heads to train</h2>
+      <p style="color:var(--muted); font-size:0.9rem; margin-bottom:0.5rem;"><strong>Check only the heads you want to train.</strong> Only checked heads receive gradients; unchecked heads stay frozen. Train all 7 together (all checked) or one head at a time (e.g. only Custom checked). Encoder can be trained or frozen.</p>
+      <label class="train-encoder-row" style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1rem;">
+        <input type="checkbox" id="trainEncoder" checked />
+        <span>Train encoder (recommended – train backbone + all heads together; uncheck to freeze encoder)</span>
+      </label>
+      <div class="head-grid" id="trainHeads"></div>
+      <div class="row" style="margin-top:1rem;">
+        <div class="flex1">
+          <label>Base encoder (default only)</label>
+          <select id="encoderName">
+            <option value="">Loading…</option>
+          </select>
+          <p style="font-size:0.8rem; color:var(--muted); margin-top:0.25rem;">Only the <strong>default</strong> encoder is used. To train from a model you already trained, use <strong>Start from model</strong> = latest or previous.</p>
+        </div>
+        <div class="flex1">
+          <p style="font-size:0.85rem; color:var(--muted); margin:0.5rem 0 0 0; padding:0.5rem; background:var(--bg2); border-radius:6px;">Saved models use <strong>two slots</strong>: <code>latest</code> (newest) and <code>previous</code>. Each new training overwrites <code>latest</code> and the old latest becomes <code>previous</code>. No custom output name.</p>
+        </div>
+        <div class="flex1">
+          <label>Start from model (optional)</label>
+          <select id="trainPretrainedModel">
+            <option value="">New model (base encoder)</option>
+          </select>
+          <p style="font-size:0.8rem; color:var(--muted); margin-top:0.25rem;">Continue training from a previously saved model instead of the base encoder.</p>
+        </div>
+      </div>
+      <div class="row">
+        <div class="flex1">
+          <label>Epochs</label>
+          <input type="number" id="numEpochs" value="3" min="1" max="20" />
+        </div>
+        <div class="flex1">
+          <label>Batch size</label>
+          <p id="batchSizeAuto" style="margin:0; font-size:0.9rem; color:var(--muted);">Set automatically from CPU/GPU</p>
+        </div>
+      </div>
+      <div class="row">
+        <div class="flex1">
+          <label>Device (for fast training)</label>
+          <div style="display:flex; align-items:center; gap:0.5rem;">
+            <select id="trainDevice" style="flex:1;">
+              <option value="auto">Auto (use GPU if available)</option>
+              <option value="cuda">GPU (CUDA) – faster</option>
+              <option value="cpu">CPU</option>
+            </select>
+            <span class="status" id="deviceHint" style="margin:0; font-size:0.8rem;"></span>
+          </div>
+        </div>
+        <div class="flex1" style="display:flex; align-items:flex-end;">
+          <label class="train-encoder-row" style="display:flex; align-items:center; gap:0.5rem; margin:0;">
+            <input type="checkbox" id="useAmp" />
+            <span>Use AMP (mixed precision – faster on GPU)</span>
+          </label>
+        </div>
+      </div>
+      <div class="row" style="margin-top:1rem;">
+        <button type="button" class="btn-primary" id="btnTrain">Train</button>
+      </div>
+      <p class="status" id="trainStatus"></p>
+      <div class="progress-panel" id="trainProgress" style="display:none;">
+        <h3>Training progress</h3>
+        <div class="row" id="progressSetup" style="font-size:0.8rem; color:var(--muted); margin-bottom:0.5rem;"></div>
+        <div class="row" id="progressMessageRow" style="font-size:0.85rem; color:var(--accent);"></div>
+        <div class="row">
+          <span class="metric">Status:</span>
+          <span class="value" id="progressStatus">—</span>
+        </div>
+        <div class="row">
+          <span class="metric">Epochs:</span>
+          <span class="value" id="progressEpochs">0 / 0</span>
+        </div>
+        <div class="row">
+          <span class="metric">Loss:</span>
+          <span class="value" id="progressLoss">—</span>
+        </div>
+        <div class="row">
+          <span class="metric">Accuracy:</span>
+          <span class="value" id="progressAccuracy">—</span>
+        </div>
+        <div class="row">
+          <span class="metric">Precision:</span>
+          <span class="value" id="progressPrecision">—</span>
+        </div>
+        <div class="row">
+          <span class="metric">Recall:</span>
+          <span class="value" id="progressRecall">—</span>
+        </div>
+        <div class="row">
+          <span class="metric">F1:</span>
+          <span class="value" id="progressF1">—</span>
+        </div>
+        <div class="row" id="progressValF1Row" style="display:none;">
+          <span class="metric">Val F1:</span>
+          <span class="value" id="progressValF1">—</span>
+        </div>
+        <div class="row" id="progressLogLine" style="font-size:0.8rem; font-family:monospace; color:var(--muted); margin-top:0.25rem;"></div>
+        <div class="loss-history" id="progressLossHistory"></div>
+        <div class="error" id="progressError"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Detection</h2>
+      <p style="color:var(--muted); font-size:0.9rem; margin-bottom:1rem;">Select a model and which heads to run. Only selected heads are used.</p>
+      <div class="row">
+        <div class="flex1">
+          <label>Saved model (for detection)</label>
+          <div style="display:flex; gap:0.5rem; align-items:center;">
+            <select id="detectModel" style="flex:1;"></select>
+            <button type="button" class="btn-secondary" id="btnRefreshModels" title="Refresh list">↻ Refresh</button>
+          </div>
+          <p style="font-size:0.8rem; color:var(--muted); margin-top:0.25rem;" id="modelsHint">Loads from saved_models. Click Refresh if empty.</p>
+        </div>
+        <div class="flex1">
+          <label>Heads to use (leave all selected for all)</label>
+          <div class="head-grid" id="detectHeads"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:1rem;">
+        <div class="flex1">
+          <label>Text to analyze</label>
+          <textarea id="detectText" placeholder="Paste or type text containing PII, PCI, PHI, etc."></textarea>
+        </div>
+      </div>
+      <div class="row">
+        <div class="flex1">
+          <label>Score threshold (0–1)</label>
+          <input type="number" id="detectThreshold" value="0.5" min="0" max="1" step="0.05" />
+        </div>
+        <button type="button" class="btn-primary" id="btnDetect">Detect</button>
+      </div>
+      <div class="row" style="align-items:center; gap:1rem; flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+          <input type="checkbox" id="detectUseApproach3" />
+          <span>Approach 3 (Hydra + XGBoost merge + keep/drop)</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+          <input type="checkbox" id="detectUseXgboostOnly" />
+          <span>Only XGBoost (no Hydra) — use selected heads only</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+          <input type="checkbox" id="detectUseXgboostGate" />
+          <span>XGBoost gate (return empty if doc not sensitive)</span>
+        </label>
+      </div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-top:0.25rem;">Use <strong>Only XGBoost</strong> to run just the XGBoost parallel + keep/drop for the heads you selected (e.g. only PII). Models in <code>saved_models/xgboost/</code>. Gate applies when Approach 3 or Only XGBoost is on.</p>
+      <p class="status" id="detectStatus"></p>
+      <div id="detectResults">
+        <table id="resultsTable" style="display:none;">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Label</th>
+              <th>Span</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+        <p class="empty-state" id="resultsEmpty">Run detection to see entities.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Embed (RAG) – encoder only, no heads</h2>
+      <p style="color:var(--muted); font-size:0.9rem; margin-bottom:1rem;">Use the same encoder as the detection model to get text embeddings for RAG (retrieval). No span heads are used.</p>
+      <div class="row">
+        <div class="flex1">
+          <label>Model (same slots as detection)</label>
+          <select id="embedModel"></select>
+        </div>
+        <div class="flex1">
+          <label>Pooling</label>
+          <select id="embedPooling">
+            <option value="mean">Mean (over non-padding tokens)</option>
+            <option value="cls">CLS (first token)</option>
+          </select>
+          <p style="font-size:0.8rem; color:var(--muted); margin-top:0.25rem;"><strong>Mean:</strong> average of all token vectors (ignoring padding). <strong>CLS:</strong> the first token’s vector ([CLS]); one vector per sequence. Use mean for most RAG; CLS if your encoder was pretrained with a [CLS] sentence representation.</p>
+        </div>
+      </div>
+      <div class="row" style="margin-top:1rem;">
+        <div class="flex1">
+          <label>Text to embed (one at a time here; use API for batch)</label>
+          <textarea id="embedText" placeholder="Enter text to get encoder embedding for RAG…"></textarea>
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn-primary" id="btnEmbed">Get embedding</button>
+      </div>
+      <p class="status" id="embedStatus"></p>
+      <div id="embedResult" class="progress-panel" style="display:none;">
+        <h3>Embedding (encoder only)</h3>
+        <div class="row"><span class="metric">Dimension:</span><span class="value" id="embedDim">—</span></div>
+        <div class="row"><span class="metric">Pooling:</span><span class="value" id="embedPoolingVal">—</span></div>
+        <div class="row" style="font-size:0.85rem; color:var(--muted);"><span id="embedPreview">—</span></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let categories = [];
+    let selectedTrainFile = null;
+
+    async function api(path, options = {}) {
+      const res = await fetch(API + path, { headers: { 'Content-Type': 'application/json', ...options.headers }, ...options });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+      return res.json();
+    }
+
+    async function loadCategories() {
+      const data = await api('/categories');
+      categories = data.categories || [];
+      renderTrainHeads();
+      renderDetectHeads();
+    }
+
+    function renderTrainHeads() {
+      const el = document.getElementById('trainHeads');
+      el.innerHTML = categories.map(c => `
+        <label class="head-chip selected" data-cat="${c.id}">
+          <input type="checkbox" checked />
+          <span>${c.name.split(' ')[0]}</span>
+        </label>
+      `).join('');
+      el.querySelectorAll('.head-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const cb = chip.querySelector('input');
+          cb.checked = !cb.checked;
+          chip.classList.toggle('selected', cb.checked);
+        });
+      });
+    }
+
+    function renderDetectHeads() {
+      const el = document.getElementById('detectHeads');
+      el.innerHTML = categories.map(c => `
+        <label class="head-chip selected" data-cat="${c.id}">
+          <input type="checkbox" checked />
+          <span>${c.name.split(' ')[0]}</span>
+        </label>
+      `).join('');
+      el.querySelectorAll('.head-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const cb = chip.querySelector('input');
+          cb.checked = !cb.checked;
+          chip.classList.toggle('selected', cb.checked);
+        });
+      });
+    }
+
+    async function loadModels() {
+      const sel = document.getElementById('detectModel');
+      const hint = document.getElementById('modelsHint');
+      const trainPretrained = document.getElementById('trainPretrainedModel');
+      const embedSel = document.getElementById('embedModel');
+      if (!sel) return;
+      try {
+        const data = await api('/models');
+        const models = data.models || [];
+        const opt = (m) => `<option value="${m}">${m}</option>`;
+        if (models.length === 0) {
+          sel.innerHTML = '<option value="">No models yet. Train a model first.</option>';
+          if (trainPretrained) trainPretrained.innerHTML = '<option value="">New model (base encoder)</option>';
+          if (hint) hint.textContent = 'No saved models. Train in section 2, then refresh.';
+          if (embedSel) embedSel.innerHTML = '<option value="">No models yet</option>';
+        } else {
+          sel.innerHTML = models.map(opt).join('');
+          if (trainPretrained) {
+            trainPretrained.innerHTML = '<option value="">New model (from scratch)</option>' + models.map(opt).join('');
+            trainPretrained.selectedIndex = 1;
+          }
+          if (hint) hint.textContent = models.length + ' model(s) found. Path: ' + (data.path || 'saved_models');
+          if (embedSel) embedSel.innerHTML = models.map(opt).join('');
+        }
+      } catch (e) {
+        sel.innerHTML = '<option value="">Failed to load models</option>';
+        if (trainPretrained) trainPretrained.innerHTML = '<option value="">New model (base encoder)</option>';
+        if (hint) hint.textContent = 'Error: ' + e.message + ' — Check server and refresh.';
+        if (embedSel) embedSel.innerHTML = '<option value="">Failed to load</option>';
+      }
+    }
+
+    document.getElementById('btnRefreshModels').addEventListener('click', () => loadModels());
+
+    async function loadDeviceHint() {
+      const hint = document.getElementById('deviceHint');
+      const sel = document.getElementById('trainDevice');
+      if (!hint || !sel) return;
+      try {
+        const data = await api('/device');
+        const batchAutoEl = document.getElementById('batchSizeAuto');
+        if (batchAutoEl && data.suggested_batch_size != null) {
+          batchAutoEl.textContent = 'Set automatically: ' + data.suggested_batch_size + ' (based on ' + (data.cuda_available ? 'GPU' : 'CPU') + ')';
+        }
+        if (data.cuda_available) {
+          const n = data.device_count || 1;
+          const gpuList = (data.gpus || []).map(g => g.name || 'GPU').join(', ');
+          hint.textContent = n > 1 ? `✓ ${n} GPU(s) – ${gpuList}` : '✓ GPU available – faster training';
+          hint.className = 'status success';
+        } else {
+          hint.textContent = 'GPU not available – training on CPU';
+          hint.className = 'status';
+        }
+      } catch (e) {
+        hint.textContent = '';
+      }
+    }
+
+    async function loadEncoders() {
+      const sel = document.getElementById('encoderName');
+      if (!sel) return;
+      try {
+        const data = await api('/encoders/available');
+        const local = data.local || [];
+        const defaultId = data.default_id || 'google/muril-large-cased';
+        let html = '';
+        local.forEach(e => {
+          html += `<option value="${e.id}">${e.name}</option>`;
+        });
+        sel.innerHTML = html || '<option value="' + defaultId + '">Default (MuRIL Large)</option>';
+        if (sel.options.length) sel.selectedIndex = 0;
+      } catch (e) {
+        sel.innerHTML = '<option value="google/muril-large-cased">Default (MuRIL Large)</option>';
+      }
+    }
+
+    document.getElementById('uploadZone').addEventListener('click', () => document.getElementById('trainFile').click());
+    document.getElementById('uploadZone').addEventListener('dragover', e => { e.preventDefault(); e.currentTarget.classList.add('dragover'); });
+    document.getElementById('uploadZone').addEventListener('dragleave', e => { e.currentTarget.classList.remove('dragover'); });
+    document.getElementById('uploadZone').addEventListener('drop', e => {
+      e.preventDefault();
+      e.currentTarget.classList.remove('dragover');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) document.getElementById('trainFile').files = e.dataTransfer.files;
+    });
+
+    document.getElementById('btnUpload').addEventListener('click', async () => {
+      const input = document.getElementById('trainFile');
+      if (!input.files?.length) { document.getElementById('uploadStatus').textContent = 'Select a file first.'; document.getElementById('uploadStatus').className = 'status error'; return; }
+      const fd = new FormData();
+      fd.append('file', input.files[0]);
+      document.getElementById('uploadStatus').textContent = 'Uploading…';
+      document.getElementById('uploadStatus').className = 'status';
+      try {
+        const res = await fetch(API + '/upload', { method: 'POST', body: fd });
+        if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+        const data = await res.json();
+        document.getElementById('trainFileId').value = data.file_id;
+        document.getElementById('uploadStatus').textContent = 'Uploaded: ' + (data.filename || data.file_id);
+        document.getElementById('uploadStatus').className = 'status success';
+        selectedTrainFile = data.file_id;
+      } catch (e) {
+        document.getElementById('uploadStatus').textContent = e.message;
+        document.getElementById('uploadStatus').className = 'status error';
+      }
+    });
+
+    let pollInterval = null;
+
+    document.getElementById('btnTrain').addEventListener('click', async () => {
+      const fileId = document.getElementById('trainFileId').value.trim();
+      if (!fileId) { document.getElementById('trainStatus').textContent = 'Upload a training file first.'; document.getElementById('trainStatus').className = 'status error'; return; }
+      const heads = [];
+      document.querySelectorAll('#trainHeads .head-chip input:checked').forEach(cb => heads.push(cb.closest('.head-chip').dataset.cat));
+      if (!heads.length) { document.getElementById('trainStatus').textContent = 'Select at least one head to train.'; document.getElementById('trainStatus').className = 'status error'; return; }
+      document.getElementById('trainStatus').textContent = 'Starting training…';
+      document.getElementById('trainStatus').className = 'status';
+      document.getElementById('trainProgress').style.display = 'none';
+      document.getElementById('progressError').textContent = '';
+      if (pollInterval) clearInterval(pollInterval);
+      try {
+        const res = await api('/train', {
+          method: 'POST',
+          body: JSON.stringify({
+            train_file_id: fileId,
+            heads_to_train: heads,
+            train_encoder: document.getElementById('trainEncoder').checked,
+            encoder_name: document.getElementById('encoderName').value,
+            num_epochs: parseInt(document.getElementById('numEpochs').value, 10) || 3,
+            pretrained_model_name: (() => { const el = document.getElementById('trainPretrainedModel'); return el && el.value ? el.value : undefined; })(),
+            device: document.getElementById('trainDevice').value || 'auto',
+            use_amp: document.getElementById('useAmp').checked,
+            delete_upload_after_training: true,
+          }),
+        });
+        const jobId = res.job_id;
+        if (!jobId) { document.getElementById('trainStatus').textContent = 'No job_id returned.'; document.getElementById('trainStatus').className = 'status error'; return; }
+        document.getElementById('trainProgress').style.display = 'block';
+        document.getElementById('progressStatus').textContent = 'Running';
+
+        function poll() {
+          fetch(API + '/train/status/' + jobId)
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+              if (!data) return;
+              const setup = document.getElementById('progressSetup');
+              if (setup) setup.textContent = (data.train_encoder !== false ? 'Encoder: trained' : 'Encoder: frozen') + ' | Heads: ' + (data.heads_to_train && data.heads_to_train.length ? data.heads_to_train.join(', ') : '—') + (data.device ? ' | Device: ' + data.device : '') + (data.batch_size != null ? ' | Batch: ' + data.batch_size : '');
+              const msgRow = document.getElementById('progressMessageRow');
+              if (msgRow) msgRow.textContent = data.message ? '▶ ' + data.message : (data.current_epoch === 0 && data.total_epochs ? '▶ First epoch running… (use a local encoder to avoid download delay)' : '');
+              document.getElementById('progressStatus').textContent = data.status || '—';
+              document.getElementById('progressEpochs').textContent = (data.current_epoch ?? 0) + ' / ' + (data.total_epochs ?? 0);
+              document.getElementById('progressLoss').textContent = (data.latest_loss != null && data.latest_loss !== undefined) ? Number(data.latest_loss).toFixed(4) : '—';
+              document.getElementById('progressAccuracy').textContent = (data.latest_accuracy != null && data.latest_accuracy !== undefined) ? (Number(data.latest_accuracy) * 100).toFixed(2) + '%' : '—';
+              document.getElementById('progressPrecision').textContent = (data.latest_precision != null && data.latest_precision !== undefined) ? (Number(data.latest_precision) * 100).toFixed(2) + '%' : '—';
+              document.getElementById('progressRecall').textContent = (data.latest_recall != null && data.latest_recall !== undefined) ? (Number(data.latest_recall) * 100).toFixed(2) + '%' : '—';
+              document.getElementById('progressF1').textContent = (data.latest_f1 != null && data.latest_f1 !== undefined) ? (Number(data.latest_f1) * 100).toFixed(2) + '%' : '—';
+              const valF1Row = document.getElementById('progressValF1Row');
+              const valF1El = document.getElementById('progressValF1');
+              if (valF1Row && valF1El) {
+                if (data.latest_val_f1 != null && data.latest_val_f1 !== undefined) {
+                  valF1Row.style.display = '';
+                  valF1El.textContent = (Number(data.latest_val_f1) * 100).toFixed(2) + '%';
+                } else {
+                  valF1Row.style.display = 'none';
+                }
+              }
+              const history = data.loss_history || [];
+              document.getElementById('progressLossHistory').textContent = history.length ? 'Loss by epoch: ' + history.map(l => l.toFixed(4)).join(' → ') : '';
+              const logLineEl = document.getElementById('progressLogLine');
+              if (logLineEl) logLineEl.textContent = data.last_log_line || '';
+              document.getElementById('trainProgress').className = 'progress-panel ' + (data.status === 'completed' ? 'completed' : data.status === 'failed' ? 'failed' : '');
+
+              if (data.error) {
+                document.getElementById('progressError').textContent = 'Error: ' + data.error;
+                document.getElementById('trainStatus').textContent = 'Training failed.';
+                document.getElementById('trainStatus').className = 'status error';
+                if (pollInterval) clearInterval(pollInterval);
+                pollInterval = null;
+                return;
+              }
+              if (data.status === 'completed') {
+                document.getElementById('progressStatus').textContent = 'Completed';
+                const final = data.final_metrics || {};
+                const fl = final.loss; const fa = final.accuracy; const fp = final.precision; const fr = final.recall; const ff = final.f1;
+                document.getElementById('progressLoss').textContent = (fl != null && fl !== undefined) ? Number(fl).toFixed(4) : (data.latest_loss != null ? Number(data.latest_loss).toFixed(4) : '—');
+                document.getElementById('progressAccuracy').textContent = (fa != null && fa !== undefined) ? (Number(fa) * 100).toFixed(2) + '%' : (data.latest_accuracy != null ? (Number(data.latest_accuracy) * 100).toFixed(2) + '%' : '—');
+                document.getElementById('progressPrecision').textContent = (fp != null && fp !== undefined) ? (Number(fp) * 100).toFixed(2) + '%' : (data.latest_precision != null ? (Number(data.latest_precision) * 100).toFixed(2) + '%' : '—');
+                document.getElementById('progressRecall').textContent = (fr != null && fr !== undefined) ? (Number(fr) * 100).toFixed(2) + '%' : (data.latest_recall != null ? (Number(data.latest_recall) * 100).toFixed(2) + '%' : '—');
+                document.getElementById('progressF1').textContent = (ff != null && ff !== undefined) ? (Number(ff) * 100).toFixed(2) + '%' : (data.latest_f1 != null ? (Number(data.latest_f1) * 100).toFixed(2) + '%' : '—');
+                document.getElementById('trainStatus').textContent = 'Done. Model: ' + (data.model_name || '') + ' | Loss: ' + (fl != null ? Number(fl).toFixed(4) : '') + ' | F1: ' + (ff != null ? (Number(ff) * 100).toFixed(2) + '%' : '') + ' | P/R: ' + (fp != null ? (Number(fp) * 100).toFixed(1) + '%' : '') + '/' + (fr != null ? (Number(fr) * 100).toFixed(1) + '%' : '');
+                document.getElementById('trainStatus').className = 'status success';
+                loadModels();
+                if (pollInterval) clearInterval(pollInterval);
+                pollInterval = null;
+              }
+            })
+            .catch(() => {});
+        }
+        poll();
+        pollInterval = setInterval(poll, 1500);
+      } catch (e) {
+        document.getElementById('trainStatus').textContent = e.message;
+        document.getElementById('trainStatus').className = 'status error';
+        if (pollInterval) clearInterval(pollInterval);
+      }
+    });
+
+    document.getElementById('btnEmbed').addEventListener('click', async () => {
+      const model = document.getElementById('embedModel').value;
+      const text = document.getElementById('embedText').value.trim();
+      if (!model) { document.getElementById('embedStatus').textContent = 'Select a model (Refresh if empty).'; document.getElementById('embedStatus').className = 'status error'; return; }
+      if (!text) { document.getElementById('embedStatus').textContent = 'Enter text to embed.'; document.getElementById('embedStatus').className = 'status error'; return; }
+      document.getElementById('embedStatus').textContent = 'Getting embedding…';
+      document.getElementById('embedStatus').className = 'status';
+      document.getElementById('embedResult').style.display = 'none';
+      try {
+        const res = await api('/embed', {
+          method: 'POST',
+          body: JSON.stringify({
+            text,
+            model_name: model,
+            pooling: document.getElementById('embedPooling').value || 'mean',
+          }),
+        });
+        document.getElementById('embedStatus').textContent = 'Embedding ready (encoder only – use for RAG).';
+        document.getElementById('embedStatus').className = 'status success';
+        document.getElementById('embedResult').style.display = 'block';
+        document.getElementById('embedDim').textContent = res.dim || res.embeddings?.[0]?.length || '—';
+        document.getElementById('embedPoolingVal').textContent = res.pooling || '—';
+        const vec = res.embeddings && res.embeddings[0];
+        const preview = vec ? 'First 5 values: [' + vec.slice(0, 5).map(x => x.toFixed(4)).join(', ') + ', …]' : '—';
+        document.getElementById('embedPreview').textContent = preview;
+      } catch (e) {
+        document.getElementById('embedStatus').textContent = e.message;
+        document.getElementById('embedStatus').className = 'status error';
+      }
+    });
+
+    document.getElementById('btnDetect').addEventListener('click', async () => {
+      const model = document.getElementById('detectModel').value;
+      const text = document.getElementById('detectText').value.trim();
+      if (!model) { document.getElementById('detectStatus').textContent = 'Select a saved model (or train one first and click Refresh).'; document.getElementById('detectStatus').className = 'status error'; return; }
+      if (!text) { document.getElementById('detectStatus').textContent = 'Enter text to analyze.'; document.getElementById('detectStatus').className = 'status error'; return; }
+      const heads = [];
+      document.querySelectorAll('#detectHeads .head-chip input:checked').forEach(cb => heads.push(cb.closest('.head-chip').dataset.cat));
+      document.getElementById('detectStatus').textContent = 'Running detection…';
+      document.getElementById('detectStatus').className = 'status';
+      try {
+        const res = await api('/detect', {
+          method: 'POST',
+          body: JSON.stringify({
+            text,
+            model_name: model,
+            active_heads: heads.length === categories.length ? null : heads,
+            threshold: parseFloat(document.getElementById('detectThreshold').value) || 0.5,
+            use_approach3: document.getElementById('detectUseApproach3').checked,
+            use_xgboost_only: document.getElementById('detectUseXgboostOnly').checked,
+            use_xgboost_gate: document.getElementById('detectUseXgboostGate').checked,
+          }),
+        });
+        document.getElementById('detectStatus').textContent = 'Found ' + (res?.length ?? 0) + ' entity(ies).';
+        document.getElementById('detectStatus').className = 'status success';
+        const tbody = document.getElementById('resultsBody');
+        const table = document.getElementById('resultsTable');
+        const empty = document.getElementById('resultsEmpty');
+        if (res && res.length) {
+          table.style.display = 'table';
+          empty.style.display = 'none';
+          tbody.innerHTML = res.map(r => `
+            <tr>
+              <td class="entity-cat">${r.category}</td>
+              <td>${r.label}</td>
+              <td><span class="entity-span">${escapeHtml(r.span)}</span></td>
+              <td>${r.start}</td>
+              <td>${r.end}</td>
+              <td class="entity-score">${r.score}</td>
+            </tr>
+          `).join('');
+        } else {
+          table.style.display = 'none';
+          empty.style.display = 'block';
+          empty.textContent = 'No entities detected above threshold.';
+        }
+      } catch (e) {
+        document.getElementById('detectStatus').textContent = e.message;
+        document.getElementById('detectStatus').className = 'status error';
+      }
+    });
+
+    function escapeHtml(s) {
+      const div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    (function initTheme() {
+      const KEY = 'hydra-theme';
+      const root = document.documentElement;
+      const btn = document.getElementById('themeToggle');
+      function setTheme(theme) {
+        root.setAttribute('data-theme', theme);
+        try { localStorage.setItem(KEY, theme); } catch (e) {}
+      }
+      function toggleTheme() {
+        const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        setTheme(next);
+      }
+      try {
+        const saved = localStorage.getItem(KEY);
+        if (saved === 'light' || saved === 'dark') setTheme(saved);
+        else root.setAttribute('data-theme', 'dark');
+      } catch (e) {
+        root.setAttribute('data-theme', 'dark');
+      }
+      if (btn) btn.addEventListener('click', toggleTheme);
+    })();
+
+    (async () => {
+      await loadCategories();
+      await loadEncoders();
+      await loadDeviceHint();
+      await loadModels();
+    })();
+  </script>
+</body>
+</html>

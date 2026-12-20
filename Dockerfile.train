@@ -1,0 +1,30 @@
+# Training image: hybrid CPU + NVIDIA GPU. Use with: docker compose run --rm train
+# Requires: nvidia-docker / Docker with GPU support. PyTorch installed with CUDA (cu121).
+# Datasets and saved_models should be mounted; encoder can be in downloaded_models.
+
+FROM nvidia/cuda:12.1.0-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.11 python3-pip python3.11-venv \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+# Install PyTorch with CUDA so NVIDIA GPU is used (hybrid: CPU data load + GPU training)
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu121
+
+COPY config/    config/
+COPY model/     model/
+COPY data/      data/
+COPY training/  training/
+COPY inference/ inference/
+COPY approach3/ approach3/
+COPY run_auto_train.py .
+
+RUN mkdir -p /app/saved_models /app/datasets /app/downloaded_models
+
+# Default: run full pipeline. Override: docker compose run --rm train python run_auto_train.py --no-xgboost
+CMD ["python", "run_auto_train.py"]
